@@ -43,9 +43,13 @@ Rama `claude/new-session-jlaack`, **confirmada y publicada** en `origin`:
 commit `c480f12` (79 archivos, 6.397 lineas), arbol limpio y local al dia con el remoto.
 El trabajo ya no se pierde si se descarta el entorno.
 
-Commit y push a esta rama estan autorizados desde el 2026-11-28. Siguen requiriendo
-autorizacion expresa y caso por caso: pull request, merge, despliegue, publicacion y
-cualquier reescritura de historia. Nunca se toca `main`.
+Autorizados desde el 2026-11-28: commit y push a esta rama, abrir pull request hacia
+`main` y fusionarlo. `main` se modifica siempre via pull request, nunca con push directo,
+y un merge exige suite en verde con las pruebas registradas en `EVIDENCIAS.md`.
+
+Siguen requiriendo autorizacion expresa y caso por caso: despliegue, publicacion,
+exposicion a Internet y cualquier reescritura de historia. Fusionar a `main` no convierte
+el producto en apto para clientes reales: eso lo determina `PRODUCCION.md`.
 
 ## Proximo comando reproducible
 ```bash

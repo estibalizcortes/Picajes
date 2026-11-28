@@ -42,11 +42,14 @@ BYPASSRLS, sin superuser).
 ## Reglas de ejecución
 - Iteración: inspección → cambio mínimo → compilar → probar de verdad → evidencia.
 - No se escribe "probado" sin ejecución registrada en `docs/EVIDENCIAS.md`.
-- Permitido: commit y push a la rama de desarrollo `claude/new-session-jlaack`
-  (autorizado por la propietaria el 2026-11-28). Nunca a `main`.
-- Prohibido: pull request, merge, despliegue, publicación, exposición a Internet,
-  reescritura de historia (reset, rebase, amend, force push), instalación global,
-  activar servicios de pago, correos reales.
+- Permitido (autorizado por la propietaria el 2026-11-28): commit y push a la rama de
+  desarrollo `claude/new-session-jlaack`, abrir pull request hacia `main` y fusionarlo.
+  Nunca push directo a `main`: siempre vía pull request.
+- Un merge se hace sólo con la suite en verde y con las pruebas ejecutadas registradas
+  en `docs/EVIDENCIAS.md`. Un merge no es un despliegue ni una autorización de venta.
+- Prohibido: despliegue, publicación, exposición a Internet, reescritura de historia
+  (reset, rebase, amend, force push), instalación global, activar servicios de pago,
+  correos reales.
 - Datos sólo sintéticos, dominios `.test`. Secretos aleatorios locales en
   `infra/secrets/` (ignorado por Git). Sin contraseñas fijas en código.
 - Funcionalidad no terminada: deshabilitada y etiquetada, o fuera del menú. Sin botones
