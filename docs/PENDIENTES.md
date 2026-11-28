@@ -6,7 +6,7 @@
 | B-1 | **Proveedor OIDC** | Aprobar e instalar Keycloak u otra alternativa evaluada en D-003. Sin esto no hay login, ni UI, ni quiosco, ni E2E. No se implementa un login propio: la especificacion lo prohibe |
 | B-2 | **Runtime de contenedores** | Este entorno no tiene daemon Docker. En la maquina Windows hay que elegir un runtime con licencia valida para la empresa: Docker Desktop **no se presume gratuito**. Alternativas: Podman, Rancher Desktop, Docker CE sobre WSL2 |
 | B-3 | **Herramientas de carga** | k6 o JMeter no estan instalados y no se instala nada global sin permiso |
-| B-4 | **Confirmar el trabajo en Git** | Todo esta sin commit por prohibicion vigente. Si el entorno se descarta, se pierde |
+| ~~B-4~~ | ~~Confirmar el trabajo en Git~~ | **RESUELTO 2026-11-28**: commit `c480f12` publicado en `origin/claude/new-session-jlaack` |
 | B-5 | **Revision juridica** | Aviso informativo, contrato de encargo art. 28, retencion, reglas sectoriales. Los borradores de `PRIVACIDAD.md` no son asesoramiento |
 | B-6 | **Licencias con mencion de GPL** | 6 dependencias dual-licencia con excepcion de Classpath. Confirmacion por escrito de la asesoria (ver `LICENCIAS.md`) |
 

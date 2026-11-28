@@ -39,9 +39,13 @@ docs/                                                        esta documentacion
 ```
 
 ## Git
-Rama `claude/new-session-jlaack`. **Sin commit y sin push**: todo el trabajo esta en el
-arbol local sin confirmar, segun las prohibiciones vigentes. Esto implica que el trabajo se
-pierde si se descarta el entorno: hace falta autorizacion humana para confirmarlo.
+Rama `claude/new-session-jlaack`, **confirmada y publicada** en `origin`:
+commit `c480f12` (79 archivos, 6.397 lineas), arbol limpio y local al dia con el remoto.
+El trabajo ya no se pierde si se descarta el entorno.
+
+Commit y push a esta rama estan autorizados desde el 2026-11-28. Siguen requiriendo
+autorizacion expresa y caso por caso: pull request, merge, despliegue, publicacion y
+cualquier reescritura de historia. Nunca se toca `main`.
 
 ## Proximo comando reproducible
 ```bash
