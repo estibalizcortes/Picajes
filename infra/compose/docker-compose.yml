@@ -1,0 +1,68 @@
+# Jornada Local · perfiles dev / test / demo / prod-local.
+# NO VERIFICADO en el entorno de desarrollo actual: este contenedor no tiene
+# daemon Docker (docs/DECISIONES.md D-002). Antes de usarlo en Windows hay que
+# ejecutarlo y corregir lo que falle; no se declara probado.
+#
+# Puertos SIEMPRE a loopback: nada se expone a la red.
+# Uso:  docker compose --profile dev  -p jornada-dev  up -d
+#       docker compose --profile demo -p jornada-demo up -d
+# Nombres de proyecto distintos por perfil: nunca compartir volumen con demo.
+
+name: jornada
+
+services:
+  postgres:
+    # PostgreSQL License (permisiva, apta para uso comercial).
+    image: postgres:16.15-alpine
+    profiles: ["dev", "test", "demo", "prod-local"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser_password
+      POSTGRES_DB: ${JORNADA_DB_NAME:-jornada_dev}
+      TZ: UTC
+    secrets: [pg_superuser_password]
+    ports:
+      - "127.0.0.1:${JORNADA_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    # Apache-2.0. Requiere aprobacion antes de usarse: ver D-003.
+    image: quay.io/keycloak/keycloak:26.0.7
+    profiles: ["dev", "demo", "prod-local"]
+    command: ["start-dev", "--http-port=8180", "--hostname-strict=false"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/kc_admin_password
+      KC_DB: dev-file
+    secrets: [kc_admin_password]
+    ports:
+      - "127.0.0.1:8180:8180"
+    volumes:
+      - kcdata:/opt/keycloak/data
+
+  mailpit:
+    # MIT. Solo captura correo local; nunca entrega a Internet.
+    image: axllent/mailpit:v1.21.8
+    profiles: ["dev", "test", "demo"]
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "127.0.0.1:8025:8025"   # interfaz web
+      - "127.0.0.1:1025:1025"   # SMTP
+
+volumes:
+  pgdata:
+  kcdata:
+
+secrets:
+  pg_superuser_password:
+    file: ../secrets/pg_superuser_password
+  kc_admin_password:
+    file: ../secrets/kc_admin_password
