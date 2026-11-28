@@ -1,0 +1,20 @@
+# secretos locales (generados, nunca versionados)
+/infra/secrets/
+/.env
+/.env.*
+!/.env.example
+/scripts/out/
+**/credenciales-demo*.txt
+
+# build
+/backend/target/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.angular/
+**/*.class
+
+# runtime local
+/infra/pgdata/
+/tests/load/out/
+/docs/evidencias/raw/
+.DS_Store
