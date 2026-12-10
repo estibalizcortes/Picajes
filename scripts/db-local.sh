@@ -82,6 +82,9 @@ cmd_migrate() {
        -Dmdep.outputFile=target/cp.txt >/dev/null 2>&1) \
       || { echo "no se pudo compilar el backend para migrar" >&2; exit 1; }
   fi
+  # Refresca las migraciones en target/classes (si no, se migraria con las antiguas).
+  (cd "$ROOT/backend" && ./mvnw -B -q process-resources >/dev/null 2>&1) \
+    || { echo "no se pudieron copiar las migraciones" >&2; exit 1; }
   JORNADA_DB_URL="jdbc:postgresql://$PGHOST:$PGPORT/$db" \
   JORNADA_DB_OWNER_USER=jornada_owner \
   JORNADA_DB_OWNER_PASSWORD="$JORNADA_DB_OWNER_PASSWORD" \

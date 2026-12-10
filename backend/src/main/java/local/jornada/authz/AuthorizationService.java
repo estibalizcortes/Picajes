@@ -2,6 +2,7 @@ package local.jornada.authz;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -52,6 +53,77 @@ public class AuthorizationService {
             }
         }
         return Decision.deny("sin permiso para " + permission.code());
+    }
+
+    /**
+     * Ambitos efectivos del usuario para un permiso, aplicando las MISMAS reglas que
+     * {@link #authorize}: matriz, ambito asignado, empleado vinculado, step-up y
+     * delegacion. Sirve para filtrar listados en SQL.
+     */
+    public Set<ScopeGrant> scopesFor(AuthContext ctx, Permission permission) {
+        Set<ScopeGrant> out = new LinkedHashSet<>();
+        if (permission.reserved()) {
+            return out;
+        }
+        for (RoleAssignment a : ctx.roles()) {
+            Optional<Grant> grant = RolePermissionMatrix.grantFor(a.role(), permission);
+            if (a.role() == RoleCode.PERSONALIZADO && ctx.customPermissions().contains(permission)) {
+                grant = Optional.of(Grant.of(a.scopeType()));
+            }
+            if (grant.isEmpty()) {
+                continue;
+            }
+            Grant g = grant.get();
+            ScopeType eff = g.scope() == ScopeType.ASSIGNED ? a.scopeType() : g.scope();
+            if (!withinAssigned(eff, a.scopeType())) {
+                continue;
+            }
+            if (g.requiresLinkedEmployee() && (ctx.employeeId() == null || !ctx.employeeActive())) {
+                continue;
+            }
+            if (g.requiresStepUp() && !ctx.stepUpAuthenticated()) {
+                continue;
+            }
+            if (g.requiresDelegation()
+                    && !ctx.hasDelegation(permission, a.scopeType(), a.scopeId())) {
+                continue;
+            }
+            switch (eff) {
+                case T -> out.add(new ScopeGrant(ScopeType.T, null));
+                case P -> out.add(new ScopeGrant(ScopeType.P, null));
+                case C, E, A -> {
+                    // Un ambito de centro/equipo/autorizacion sin id concreto no concede nada.
+                    if (a.scopeId() != null) {
+                        out.add(new ScopeGrant(eff, a.scopeId()));
+                    }
+                }
+                case ASSIGNED -> { }
+            }
+        }
+        return out;
+    }
+
+    /** Ambitos de {@link #scopesFor} listos para construir condiciones SQL. */
+    public ScopeSet scopeSet(AuthContext ctx, Permission permission) {
+        Set<ScopeGrant> grants = scopesFor(ctx, permission);
+        boolean all = false;
+        boolean self = false;
+        Set<UUID> centers = new LinkedHashSet<>();
+        Set<UUID> teams = new LinkedHashSet<>();
+        Set<UUID> authorized = new LinkedHashSet<>();
+        for (ScopeGrant g : grants) {
+            switch (g.type()) {
+                case T -> all = true;
+                case P -> self = true;
+                case C -> centers.add(g.id());
+                case E -> teams.add(g.id());
+                case A -> authorized.add(g.id());
+                case ASSIGNED -> { }
+            }
+        }
+        UUID selfEmployee = self ? ctx.employeeId() : null;
+        return new ScopeSet(all, centers, teams, selfEmployee, authorized,
+                ctx.authorizationFrom(), ctx.authorizationToExcl());
     }
 
     private Decision evaluate(AuthContext ctx, Permission permission, Target target,

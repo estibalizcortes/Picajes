@@ -34,6 +34,55 @@ public final class TestData {
         }
     }
 
+    /** Fixtures de plataforma (licencias, facturacion): requieren el contexto de plataforma. */
+    public static void asPlatform(Tx work) {
+        try (Connection c = LocalDatabase.asOwner()) {
+            exec(c, "select set_config('app.platform', 'on', true)");
+            work.run(c);
+            c.commit();
+        } catch (SQLException e) {
+            throw new IllegalStateException("fixture de plataforma fallido", e);
+        }
+    }
+
+    public static final UUID PLAN_ESENCIAL = UUID.fromString("00000000-0000-4000-8000-0000000000b1");
+    public static final UUID PLAN_PROFESIONAL = UUID.fromString("00000000-0000-4000-8000-0000000000b2");
+    public static final UUID PLAN_EMPRESA = UUID.fromString("00000000-0000-4000-8000-0000000000b3");
+
+    public static void subscription(UUID tenant, UUID planVersion, String status, LocalDate trialEnd,
+                                    LocalDate periodEnd, LocalDate graceEnd, LocalDate cancelledOn,
+                                    boolean handover) {
+        asPlatform(c -> exec(c,
+                "insert into subscription (id, tenant_id, plan_version_id, status, trial_end_on,"
+                        + " period_end_on, grace_end_on, cancelled_on, handover_confirmed)"
+                        + " values (gen_random_uuid(), ?::uuid, ?::uuid, ?, ?::date, ?::date, ?::date, ?::date, ?::boolean)",
+                tenant.toString(), planVersion.toString(), status,
+                trialEnd == null ? null : trialEnd.toString(),
+                periodEnd == null ? null : periodEnd.toString(),
+                graceEnd == null ? null : graceEnd.toString(),
+                cancelledOn == null ? null : cancelledOn.toString(),
+                Boolean.toString(handover)));
+    }
+
+    /** Version de plan nueva (otro cupo y precio) del plan Esencial, para pruebas de cupos y precios. */
+    public static UUID planVersion(int maxEmployees, int maxCenters, long priceCents) {
+        UUID id = UUID.randomUUID();
+        asPlatform(c -> exec(c,
+                "insert into plan_version (id, plan_id, version_no, price_cents, max_active_employees,"
+                        + " max_active_centers, max_terminals_per_center, modules, effective_from)"
+                        + " values (?::uuid, '00000000-0000-4000-8000-0000000000a1', ?::int, ?::bigint, ?::int, ?::int, 1,"
+                        + " '[\"FICHAJE\",\"HISTORIAL\",\"CORRECCIONES\",\"EXPORT_LEGAL\",\"QUIOSCO\"]'::jsonb,"
+                        + " date '2026-01-01')",
+                id.toString(), Integer.toString((int) (Math.abs(id.getMostSignificantBits()) % 1_000_000) + 100),
+                Long.toString(priceCents), Integer.toString(maxEmployees), Integer.toString(maxCenters)));
+        return id;
+    }
+
+    /** Suscripcion ACTIVA vigente hasta fin de 2099: para pruebas que no tratan de licencias. */
+    public static void activeSubscription(UUID tenant, UUID planVersion) {
+        subscription(tenant, planVersion, "ACTIVE", null, LocalDate.of(2099, 12, 31), null, null, false);
+    }
+
     public static UUID tenant(String name) {
         UUID id = UUID.randomUUID();
         try (Connection c = LocalDatabase.asOwner()) {

@@ -3,6 +3,7 @@ package local.jornada.attendance;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import local.jornada.licensing.LicenseService;
 import local.jornada.tenancy.TenantTx;
 import org.postgresql.util.PGobject;
 
@@ -34,6 +35,9 @@ public class AttendanceService {
     Clock clock;
 
     @Inject
+    LicenseService licenses;
+
+    @Inject
     ObjectMapper json;
 
     public PunchResponse punch(UUID tenantId, UUID actorIdentityId, UUID actorDeviceId,
@@ -52,6 +56,8 @@ public class AttendanceService {
             StateRow state = lockState(connection, tenantId, request.employeeId());
 
             LocalDate today = LocalDate.now(clock);
+            // Solo un cierre acordado Y entregado impide fichar (LIC-05, LIC-06).
+            licenses.assertCanPunch(connection, tenantId, today);
             requireActiveEmployment(connection, request.employeeId(), today);
             String centerTz = requireAllowedCenter(connection, request.employeeId(),
                     request.centerId(), today);

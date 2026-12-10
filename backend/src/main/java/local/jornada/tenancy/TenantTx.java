@@ -24,6 +24,7 @@ public class TenantTx {
 
     private static final String SET_TENANT = "select set_config('app.current_tenant', ?, true)";
     private static final String SET_IDENTITY = "select set_config('app.current_identity', ?, true)";
+    private static final String SET_PLATFORM = "select set_config('app.platform', 'on', true)";
 
     @Inject
     AgroalDataSource dataSource;
@@ -68,6 +69,24 @@ public class TenantTx {
         }
         return run("fallo de acceso de la identidad", connection -> {
             setLocal(connection, SET_IDENTITY, identityId);
+            return work.run(connection);
+        });
+    }
+
+    /**
+     * Contexto de PLATAFORMA: ve y gestiona licencias y facturacion de todas las
+     * empresas. Solo se invoca desde servicios de plataforma, tras comprobar un rol
+     * de plataforma. No da acceso a datos laborales: sus tablas siguen con RLS por tenant.
+     */
+    @Transactional
+    public <T> T asPlatform(UUID identityId, Work<T> work) {
+        return run("fallo de acceso de plataforma", connection -> {
+            try (PreparedStatement ps = connection.prepareStatement(SET_PLATFORM)) {
+                ps.execute();
+            }
+            if (identityId != null) {
+                setLocal(connection, SET_IDENTITY, identityId);
+            }
             return work.run(connection);
         });
     }

@@ -1,6 +1,8 @@
 package local.jornada.common;
 
 import jakarta.inject.Inject;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -84,6 +86,32 @@ public final class ErrorMappers {
             return Response.status(e.status())
                     .entity(ApiError.of(e.code(), e.getMessage(), correlation.value()))
                     .build();
+        }
+    }
+
+    @Provider
+    public static class Validation implements ExceptionMapper<ConstraintViolationException> {
+
+        @Inject
+        CorrelationIdFilter.Holder correlation;
+
+        @Override
+        public Response toResponse(ConstraintViolationException e) {
+            // Solo el nombre del campo y un codigo: nunca el valor rechazado (puede ser personal).
+            List<ApiError.FieldError> fields = e.getConstraintViolations().stream()
+                    .map(v -> new ApiError.FieldError(fieldOf(v), v.getMessage()))
+                    .sorted(java.util.Comparator.comparing(ApiError.FieldError::field))
+                    .toList();
+            return Response.status(400)
+                    .entity(new ApiError("VALIDACION", "hay campos no validos", correlation.value(),
+                            Map.of(), fields))
+                    .build();
+        }
+
+        private static String fieldOf(ConstraintViolation<?> v) {
+            String path = v.getPropertyPath().toString();
+            int dot = path.lastIndexOf('.');
+            return dot < 0 ? path : path.substring(dot + 1);
         }
     }
 

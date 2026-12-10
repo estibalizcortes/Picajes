@@ -104,6 +104,23 @@ cmd_provision() {
   [[ -n "$secret" ]] || secret=$(gen_secret)
   "$KC_HOME/bin/kcadm.sh" update "clients/$cid" -r "$REALM" -s "secret=$secret" >/dev/null
 
+  # Cliente de administracion: cuenta de servicio con permisos MINIMOS para crear y
+  # restablecer usuarios (no es el administrador de Keycloak). Lo usa el backend para
+  # dar de alta cuentas de trabajadores.
+  local admin_cid="jornada-admin" admin_secret admin_uuid
+  admin_secret=$(grep '^JORNADA_KC_ADMIN_CLIENT_SECRET=' "$SECRETS/keycloak.env" 2>/dev/null | cut -d= -f2- || true)
+  [[ -n "$admin_secret" ]] || admin_secret=$(gen_secret)
+  admin_uuid=$("$KC_HOME/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=$admin_cid" --fields id --format csv --noquotes | head -1)
+  if [[ -z "$admin_uuid" ]]; then
+    "$KC_HOME/bin/kcadm.sh" create clients -r "$REALM" -s "clientId=$admin_cid" -s enabled=true \
+      -s publicClient=false -s serviceAccountsEnabled=true -s standardFlowEnabled=false \
+      -s directAccessGrantsEnabled=false -s protocol=openid-connect >/dev/null
+    admin_uuid=$("$KC_HOME/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=$admin_cid" --fields id --format csv --noquotes | head -1)
+  fi
+  "$KC_HOME/bin/kcadm.sh" update "clients/$admin_uuid" -r "$REALM" -s "secret=$admin_secret" >/dev/null
+  "$KC_HOME/bin/kcadm.sh" add-roles -r "$REALM" --uusername "service-account-$admin_cid" \
+    --cclientid realm-management --rolename manage-users --rolename query-users --rolename view-users >/dev/null 2>&1 || true
+
   # AMR: el token debe PROBAR que se uso el segundo factor en esta sesion.
   # 1) mapper amr en el cliente; 2) el autenticador OTP del flujo declara "otp".
   if ! "$KC_HOME/bin/kcadm.sh" get "clients/$cid/protocol-mappers/models" -r "$REALM" 2>/dev/null | grep -q 'oidc-amr-mapper'; then
@@ -127,11 +144,15 @@ for e in json.load(sys.stdin):
     fi
   done
 
-  grep -v '^JORNADA_OIDC_' "$SECRETS/keycloak.env" > "$SECRETS/keycloak.env.tmp"
+  grep -v -e '^JORNADA_OIDC_' -e '^JORNADA_KC_ADMIN_' "$SECRETS/keycloak.env" > "$SECRETS/keycloak.env.tmp"
   cat >> "$SECRETS/keycloak.env.tmp" <<EOF
 JORNADA_OIDC_AUTH_SERVER_URL=$KC_URL/realms/$REALM
 JORNADA_OIDC_CLIENT_ID=$CLIENT
 JORNADA_OIDC_CLIENT_SECRET=$secret
+JORNADA_KC_ADMIN_URL=$KC_URL
+JORNADA_KC_ADMIN_REALM=$REALM
+JORNADA_KC_ADMIN_CLIENT_ID=$admin_cid
+JORNADA_KC_ADMIN_CLIENT_SECRET=$admin_secret
 EOF
   mv "$SECRETS/keycloak.env.tmp" "$SECRETS/keycloak.env"
   chmod 600 "$SECRETS/keycloak.env"
