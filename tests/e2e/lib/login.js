@@ -38,4 +38,16 @@ async function login(browser, { base, username, password, otpSecret }) {
   return { context, page, otpSecret: enrolledSecret || otpSecret || null };
 }
 
-module.exports = { login };
+/**
+ * Perfil con MFA obligatorio: la primera sesion ENROLA el TOTP (y no cuenta como verificada);
+ * la segunda ya responde al codigo. Devuelve la sesion verificada y el secreto.
+ */
+async function loginMfa(browser, opts) {
+  const first = await login(browser, opts);
+  const secret = first.otpSecret;
+  await first.context.close();
+  const verified = await login(browser, { ...opts, otpSecret: secret });
+  return { ...verified, otpSecret: secret };
+}
+
+module.exports = { login, loginMfa };

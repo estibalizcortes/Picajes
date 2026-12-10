@@ -131,6 +131,28 @@ public final class TestData {
         return id;
     }
 
+    /** Evento original con instante explicito (la aplicacion usa el reloj del servidor). */
+    public static UUID punchEvent(UUID tenant, UUID employee, UUID center, String action, java.time.Instant at,
+                                  String tz) {
+        UUID id = UUID.randomUUID();
+        inTenant(tenant, c -> exec(c,
+                "insert into punch_event (tenant_id, id, employee_id, center_id, action, occurred_at, center_tz,"
+                        + " source) values (?::uuid, ?::uuid, ?::uuid, ?::uuid, ?, ?::timestamptz, ?, 'WEB')",
+                tenant.toString(), id.toString(), employee.toString(), center.toString(), action, at.toString(), tz));
+        return id;
+    }
+
+    /** Traslada a un empleado: cierra su asignacion de centro abierta y abre otra a la fecha dada. */
+    public static void transfer(UUID tenant, UUID employee, UUID newCenter, LocalDate date) {
+        inTenant(tenant, c -> {
+            exec(c, "update center_assignment set to_date_excl = ?::date where employee_id = ?::uuid"
+                    + " and to_date_excl is null", date.toString(), employee.toString());
+            exec(c, "insert into center_assignment (tenant_id, id, employee_id, center_id, from_date)"
+                    + " values (?::uuid, gen_random_uuid(), ?::uuid, ?::uuid, ?::date)",
+                    tenant.toString(), employee.toString(), newCenter.toString(), date.toString());
+        });
+    }
+
     public static UUID membership(UUID tenant, UUID identity, UUID employeeOrNull) {
         UUID id = UUID.randomUUID();
         inTenant(tenant, c -> exec(c,

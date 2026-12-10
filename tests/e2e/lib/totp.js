@@ -26,19 +26,21 @@ const STATE = path.join(__dirname, '..', '.otp-state.json');
 const key = secret => crypto.createHash('sha256').update(secret).digest('hex').slice(0, 16);
 const load = () => { try { return JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { return {}; } };
 
-/** Codigo valido y NO usado antes; espera a la ventana siguiente si hace falta. */
+/**
+ * Codigo valido y NO usado antes. Keycloak rechaza reutilizar un contador (otpPolicyCodeReusable=false)
+ * y acepta una ventana hacia delante (look-ahead 1). Nunca se repite un contador: si el actual ya se
+ * gasto se usa el siguiente, y si ese tambien se gasto se espera a que el reloj lo alcance.
+ */
 async function freshOtp(secret) {
   const state = load();
   const k = key(secret);
-  let counter = Math.floor(Date.now() / 1000 / PERIOD);
-  if (state[k] !== undefined && state[k] >= counter) {
-    if (state[k] + 1 <= counter + 1) {
-      counter = state[k] + 1;                       // ventana siguiente (look-ahead 1)
-    } else {
-      const wait = ((counter + 1) * PERIOD * 1000) - Date.now() + 500;
-      await new Promise(r => setTimeout(r, wait));
-      counter = Math.floor(Date.now() / 1000 / PERIOD);
-    }
+  let counter;
+  for (;;) {
+    const now = Math.floor(Date.now() / 1000 / PERIOD);
+    const last = state[k] ?? -1;
+    if (now > last) { counter = now; break; }
+    if (last + 1 <= now + 1) { counter = last + 1; break; }
+    await new Promise(r => setTimeout(r, ((now + 1) * PERIOD * 1000) - Date.now() + 500));
   }
   state[k] = counter;
   fs.writeFileSync(STATE, JSON.stringify(state));

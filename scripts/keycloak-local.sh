@@ -54,7 +54,7 @@ cmd_start() {
   if is_up; then echo "Keycloak ya responde en $KC_URL"; return 0; fi
   nohup env KC_BOOTSTRAP_ADMIN_USERNAME="$KC_BOOTSTRAP_ADMIN_USERNAME" \
             KC_BOOTSTRAP_ADMIN_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" \
-    "$KC_HOME/bin/kc.sh" start-dev --http-port="$KC_PORT" --http-host="$KC_HOST" \
+    "$KC_HOME/bin/kc.sh" start-dev --http-port="$KC_PORT" --http-host="$KC_HOST" ${KC_EXTRA_ARGS:-} \
     > "$KC_HOME/kc.log" 2>&1 &
   for _ in $(seq 1 90); do
     is_up && { echo "Keycloak arrancado en $KC_URL"; return 0; }
@@ -117,7 +117,15 @@ cmd_provision() {
       -s directAccessGrantsEnabled=false -s protocol=openid-connect >/dev/null
     admin_uuid=$("$KC_HOME/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=$admin_cid" --fields id --format csv --noquotes | head -1)
   fi
-  "$KC_HOME/bin/kcadm.sh" update "clients/$admin_uuid" -r "$REALM" -s "secret=$admin_secret" >/dev/null
+  "$KC_HOME/bin/kcadm.sh" update "clients/$admin_uuid" -r "$REALM" -s "secret=$admin_secret" \
+    -s 'attributes."client_credentials.use_refresh_token"=false' >/dev/null
+  # Keycloak >= 26 exige el scope «kc-admin-api» para aceptar un token en la API de
+  # administracion: sin el, un token con todos los roles recibe 401 «missing the required
+  # admin API scope». El scope trae el audience; los roles de realm-management siguen
+  # limitando lo que la cuenta puede hacer (usuarios si, clientes no).
+  local scope_id
+  scope_id=$("$KC_HOME/bin/kcadm.sh" get client-scopes -r "$REALM" --fields id,name --format csv --noquotes | grep ',kc-admin-api' | cut -d, -f1)
+  [[ -n "$scope_id" ]] && "$KC_HOME/bin/kcadm.sh" update "clients/$admin_uuid/default-client-scopes/$scope_id" -r "$REALM" >/dev/null
   "$KC_HOME/bin/kcadm.sh" add-roles -r "$REALM" --uusername "service-account-$admin_cid" \
     --cclientid realm-management --rolename manage-users --rolename query-users --rolename view-users >/dev/null 2>&1 || true
 

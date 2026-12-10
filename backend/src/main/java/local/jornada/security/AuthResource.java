@@ -34,7 +34,7 @@ import java.util.UUID;
 @Produces(MediaType.APPLICATION_JSON)
 public class AuthResource {
 
-    public record MembershipView(UUID tenantId, String name, List<String> roles) {
+    public record MembershipView(UUID tenantId, String name, List<String> roles, boolean employeeLinked) {
     }
 
     public record SessionView(boolean authenticated, String username, boolean mfa,
@@ -101,10 +101,14 @@ public class AuthResource {
         var cookie = routingContext.request().getCookie(cookieName);
         String csrf = cookie == null ? null : crypto.csrfToken(cookie.getValue());
         List<MembershipView> memberships = directory.membershipsOf(identity.id()).stream()
-                .map(m -> new MembershipView(m.tenantId(), m.commercialName(),
-                        resolver.resolve(m.tenantId(), identity.id(), false)
-                                .map(c -> c.roles().stream().map(r -> r.role().name()).distinct().sorted().toList())
-                                .orElse(List.of())))
+                .map(m -> {
+                    var ctx = resolver.resolve(m.tenantId(), identity.id(), false);
+                    List<String> roles = ctx.map(c -> c.roles().stream().map(r -> r.role().name()).distinct().sorted().toList())
+                            .orElse(List.of());
+                    // "Mi jornada" solo si hay un empleado vinculado Y en activo.
+                    boolean linked = ctx.map(c -> c.employeeId() != null && c.employeeActive()).orElse(false);
+                    return new MembershipView(m.tenantId(), m.commercialName(), roles, linked);
+                })
                 .toList();
         return new SessionView(true, identity.username(), SessionMfa.satisfied(idToken), csrf, memberships);
     }

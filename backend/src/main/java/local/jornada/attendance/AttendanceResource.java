@@ -24,7 +24,7 @@ import java.time.LocalDate;
  * Registro de fichaje. El canal WEB solo admite el propio empleado: un
  * {@code employeeId} ajeno se rechaza aunque el permiso exista (spec §8).
  */
-@Path("/api/attendance/events")
+@Path("/api/attendance")
 public class AttendanceResource {
 
     @Inject
@@ -43,6 +43,7 @@ public class AttendanceResource {
     CorrelationIdFilter.Holder correlation;
 
     @POST
+    @Path("/events")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Response punch(@Valid PunchRequest request) {

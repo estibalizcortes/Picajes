@@ -91,11 +91,30 @@ async function revokeMembership(tenantId, membershipId) {
     "update membership set status='REVOCADA', revoked_at=now() where id=$1", [membershipId]));
 }
 
+/** Suscripcion ACTIVA del plan (contexto de plataforma, como lo haria el owner). */
+async function createSubscription(tenantId, planVersionId = '00000000-0000-4000-8000-0000000000b2', status = 'ACTIVE') {
+  const c = await connect();
+  try {
+    await c.query('begin');
+    await c.query("select set_config('app.platform', 'on', true)");
+    await c.query(`insert into subscription (id, tenant_id, plan_version_id, status, period_end_on)
+                   values ($1,$2,$3,$4,'2099-12-31')`, [uuid(), tenantId, planVersionId, status]);
+    await c.query('commit');
+  } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { await c.end(); }
+}
+
+async function createTeam(tenantId, centerId, name) {
+  const id = uuid();
+  await tx(tenantId, c => c.query('insert into team (tenant_id,id,center_id,name) values ($1,$2,$3,$4)',
+    [tenantId, id, centerId, name]));
+  return id;
+}
+
 async function sessionCount() {
   return tx(null, async c => Number((await c.query('select count(*) from app_session')).rows[0].count));
 }
 
 module.exports = {
   tx, uuid, createTenant, createIdentity, createCenter, createEmployee,
-  createMembership, grantRole, revokeRole, revokeMembership, sessionCount,
+  createMembership, grantRole, revokeRole, revokeMembership, sessionCount, createSubscription, createTeam,
 };
