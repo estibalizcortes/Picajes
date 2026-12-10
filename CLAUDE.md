@@ -34,22 +34,33 @@ BYPASSRLS, sin superuser).
 
 ## Estado del entorno de esta máquina
 - Java 21.0.13, Maven 3.9.11, Node 22.23.5, npm 10.9.9, PostgreSQL 16.15.
-- **Sin daemon Docker** → no Testcontainers, no Keycloak, no Mailpit en este contenedor.
-  Integración contra clúster PostgreSQL local (`16/main`, loopback 5432).
-- **Fase identidad BLOQUEADA** por ausencia de Keycloak (spec §2 prohíbe login casero
-  como sustituto). Ver `docs/DECISIONES.md` D-003.
+- **Sin daemon Docker.** La infraestructura Docker se deja preparada para Windows 11 pero
+  NO se puede ejecutar aquí: se marca NO VERIFICADA hasta que la propietaria la pruebe.
+- **Keycloak 26.8.2 SÍ corre aquí sobre JVM** (zip de Maven Central, `keycloak.org`
+  está bloqueado por el proxy): `scripts/keycloak-local.sh up` → http://127.0.0.1:8081.
+  Desbloquea la identidad sin login casero. Ver `docs/DECISIONES.md` D-010.
+- PostgreSQL y Keycloak NO sobreviven a un reinicio del contenedor: al retomar, ejecutar
+  `scripts/db-local.sh start` y `scripts/keycloak-local.sh up` ANTES de las pruebas.
+- Este contenedor es remoto: su `localhost` no es el de la propietaria.
 
 ## Reglas de ejecución
 - Iteración: inspección → cambio mínimo → compilar → probar de verdad → evidencia.
 - No se escribe "probado" sin ejecución registrada en `docs/EVIDENCIAS.md`.
-- Permitido (autorizado por la propietaria el 2026-11-28): commit y push a la rama de
-  desarrollo `claude/new-session-jlaack`, abrir pull request hacia `main` y fusionarlo.
-  Nunca push directo a `main`: siempre vía pull request.
-- Un merge se hace sólo con la suite en verde y con las pruebas ejecutadas registradas
+- **Autorizado por la propietaria (2026-11-28 y 2026-12-10), sin volver a preguntar:**
+  crear ramas de desarrollo, commit y push, abrir pull requests hacia `main`, fusionarlos
+  cuando la suite esté en verde, resolver conflictos de integración (fusionando la base en
+  la rama, nunca reescribiendo historia) y actualizar documentación e instrucciones.
+  Repositorio `estibalizcortes/Picajes`, PRIVADO: no cambiar su visibilidad.
+- `main` sólo se modifica vía pull request, nunca con push directo.
+- Un merge exige suite completa en verde, **0 pruebas omitidas** (comprobar `Skipped: 0`;
+  si PostgreSQL está caído las pruebas de BD se omiten en silencio) y resultados anotados
   en `docs/EVIDENCIAS.md`. Un merge no es un despliegue ni una autorización de venta.
-- Prohibido: despliegue, publicación, exposición a Internet, reescritura de historia
-  (reset, rebase, amend, force push), instalación global, activar servicios de pago,
-  correos reales.
+- GitHub: el servidor MCP de GitHub está retirado. Usar `gh api` (REST). `gh pr` y
+  `gh repo view` fallan porque GraphQL está bloqueado.
+- Prohibido: force push, borrar trabajo existente, reescritura de historia (reset, rebase,
+  amend), despliegue público, exposición a Internet, publicar credenciales o secretos,
+  instalación global, activar servicios de pago o facturación, contratar APIs, enviar
+  información privada del proyecto a servicios externos, correos reales.
 - Datos sólo sintéticos, dominios `.test`. Secretos aleatorios locales en
   `infra/secrets/` (ignorado por Git). Sin contraseñas fijas en código.
 - Funcionalidad no terminada: deshabilitada y etiquetada, o fuera del menú. Sin botones

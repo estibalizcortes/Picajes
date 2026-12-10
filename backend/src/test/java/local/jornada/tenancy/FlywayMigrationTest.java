@@ -68,9 +68,19 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
+        // Se compara contra los ficheros reales: añadir una migracion no deja
+        // la prueba desactualizada en silencio.
+        long esperadas;
+        try (var files = java.nio.file.Files.list(
+                java.nio.file.Path.of("src/main/resources/db/migration"))) {
+            esperadas = files.filter(f -> f.getFileName().toString().endsWith(".sql")).count();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("no se pudo listar las migraciones", e);
+        }
+        assertThat(esperadas).isGreaterThanOrEqualTo(7);
         assertThat(result.success).isTrue();
-        assertThat(result.migrationsExecuted).isEqualTo(6);
-        assertThat(result.targetSchemaVersion).isEqualTo("6");
+        assertThat(result.migrationsExecuted).isEqualTo((int) esperadas);
+        assertThat(result.targetSchemaVersion).isEqualTo(String.valueOf(esperadas));
 
         try (Connection c = owner(); Statement s = c.createStatement()) {
             // Toda tabla con tenant_id queda con RLS, FORCE y politica.
