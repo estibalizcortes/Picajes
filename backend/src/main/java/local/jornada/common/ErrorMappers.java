@@ -1,6 +1,7 @@
 package local.jornada.common;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
@@ -73,6 +74,20 @@ public final class ErrorMappers {
     }
 
     @Provider
+    public static class Api implements ExceptionMapper<ApiException> {
+
+        @Inject
+        CorrelationIdFilter.Holder correlation;
+
+        @Override
+        public Response toResponse(ApiException e) {
+            return Response.status(e.status())
+                    .entity(ApiError.of(e.code(), e.getMessage(), correlation.value()))
+                    .build();
+        }
+    }
+
+    @Provider
     public static class Unexpected implements ExceptionMapper<RuntimeException> {
 
         @Inject
@@ -80,6 +95,13 @@ public final class ErrorMappers {
 
         @Override
         public Response toResponse(RuntimeException e) {
+            // Errores HTTP normales (404 de ruta, 405, 415...) no son fallos internos.
+            if (e instanceof WebApplicationException web) {
+                int status = web.getResponse().getStatus();
+                return Response.status(status)
+                        .entity(ApiError.of("HTTP_" + status, "peticion no valida", correlation.value()))
+                        .build();
+            }
             LOG.errorf(e, "error inesperado correlationId=%s", correlation.value());
             return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                     .entity(ApiError.of("ERROR_INTERNO", "error interno", correlation.value()))

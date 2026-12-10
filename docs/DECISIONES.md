@@ -62,3 +62,33 @@ El comando de fichaje serializa por empleado con `SELECT ... FOR UPDATE` sobre
 de idempotencia distintas en paralelo se serializan y sólo una transición válida se confirma
 (ATT-05). Alternativa descartada: bloqueo optimista por versión, que obligaría a reintentos
 en el cliente para un caso de uso con latencia objetivo <1 s.
+
+## D-010 · Keycloak sobre JVM desde Maven Central (desbloquea D-003)
+`keycloak.org` y GitHub Releases están bloqueados por el proxy del entorno, pero la
+distribución oficial `org.keycloak:keycloak-quarkus-dist` (Apache-2.0) está en Maven
+Central. `scripts/keycloak-local.sh up` la descarga y la arranca en `127.0.0.1:8081` sin
+Docker. D-003 queda **resuelto**: la identidad usa OIDC real, sin login casero. Keycloak
+26.8.2, `start-dev` con H2: válido para desarrollo; producción exige PostgreSQL y HTTPS.
+
+## D-011 · Sesión del BFF en servidor, no en cookie
+La cookie `q_session` contiene solo un identificador opaco de 256 bits. Los tokens OIDC
+viven cifrados (AES-GCM, subclave derivada por HMAC) en `app_session`. Ventajas frente a
+la cookie cifrada por defecto de Quarkus: el logout y la caducidad invalidan de verdad
+(se borra la fila; reutilizar una cookie copiada no sirve) y el navegador nunca recibe un
+token. Caducidad por inactividad 30 min y por antigüedad 12 h, configurables.
+Coste: una lectura de BD por petición autenticada.
+
+## D-012 · CSRF firmado ligado a la sesión + Origin + denegación por defecto
+Token = HMAC-SHA256(clave de servidor, valor de la cookie de sesión). No se puede forjar ni
+inyectando cookies desde un subdominio, y el de una sesión no vale en otra. Además se exige
+`Origin` de una lista permitida. `ApiAuthFilter` deniega por defecto toda ruta `/api`
+anónima salvo una lista blanca explícita, antes de validar el cuerpo. La primera
+implementación del filtro CSRF **no se aplicaba** (comparaba `"api/"` con un path que
+empieza por `/`): lo detectó la prueba E2E real, no la revisión de código.
+
+## D-013 · El segundo factor se prueba con el claim `amr`, no con un flag guardado
+Keycloak emite `acr=1` aunque se use OTP, así que `acr` no sirve. Se configura el mapper
+`oidc-amr-mapper` y el autenticador OTP declara `otp`; la aplicación exige `amr ∋ otp`
+**en esta sesión** para cualquier rol salvo TRABAJADOR (spec §2). Consecuencia verificada:
+la sesión que *enrola* el TOTP no usa el código, así que sigue con `mfa=false` y el
+siguiente login ya lo exige. Un usuario con TOTP enrolado que entra sin él no pasa.

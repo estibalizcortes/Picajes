@@ -11,7 +11,7 @@ PGPORT="${PGPORT:-5432}"
 SUPERUSER="${PGSUPERUSER:-postgres}"
 
 # Las bases permitidas por nombre: guarda contra tocar datos reales (spec §2).
-ALLOWED_DBS="jornada_dev jornada_test jornada_demo"
+ALLOWED_DBS="jornada_dev jornada_test jornada_demo jornada_e2e"
 
 su_psql() { su -s /bin/bash "$SUPERUSER" -c "psql -v ON_ERROR_STOP=1 $*"; }
 
@@ -62,25 +62,31 @@ cmd_create() {
 }
 
 cmd_drop_test() {
-  local db="${1:-jornada_test}"
-  [[ "$db" == "jornada_test" || "$db" == "jornada_demo" ]] || { echo "solo jornada_test/jornada_demo" >&2; exit 2; }
-  read -r -p "Se eliminara la base '$db'. Escribe el nombre para confirmar: " c
-  [[ "$c" == "$db" ]] || { echo "cancelado"; exit 1; }
+  local db="${1:-jornada_test}" yes="${2:-}"
+  [[ " $ALLOWED_DBS " == *" $db "* ]] \
+    || { echo "solo bases desechables: $ALLOWED_DBS" >&2; exit 2; }
+  if [[ "$yes" != "--yes" ]]; then
+    read -r -p "Se eliminara la base '$db'. Escribe el nombre para confirmar: " c
+    [[ "$c" == "$db" ]] || { echo "cancelado"; exit 1; }
+  fi
+  su_psql -c "\"select pg_terminate_backend(pid) from pg_stat_activity where datname='$db' and pid<>pg_backend_pid()\"" >/dev/null
   su_psql -c "\"drop database if exists $db\""
   echo "$db eliminada"
 }
 
 cmd_migrate() {
   local db="${1:-jornada_dev}"; guard_db "$db"; ensure_secrets
-  PGPASSWORD="$JORNADA_DB_OWNER_PASSWORD" \
-  "$PGBIN/psql" -v ON_ERROR_STOP=1 -h "$PGHOST" -p "$PGPORT" -U jornada_owner -d "$db" \
-    -f "$ROOT/backend/src/main/resources/db/migration/V1__core_global.sql" \
-    -f "$ROOT/backend/src/main/resources/db/migration/V2__tenant_workforce.sql" \
-    -f "$ROOT/backend/src/main/resources/db/migration/V3__attendance.sql" \
-    -f "$ROOT/backend/src/main/resources/db/migration/V4__scheduling_leave_ops.sql" \
-    -f "$ROOT/backend/src/main/resources/db/migration/V5__rls_policies.sql" \
-    -f "$ROOT/backend/src/main/resources/db/migration/V6__grants_append_only.sql"
-  echo "migraciones aplicadas en $db (modo directo; en la app las aplica Flyway)"
+  local cp="$ROOT/backend/target/cp.txt"
+  if [[ ! -f "$cp" || ! -d "$ROOT/backend/target/classes" ]]; then
+    (cd "$ROOT/backend" && ./mvnw -B -q compile dependency:build-classpath \
+       -Dmdep.outputFile=target/cp.txt >/dev/null 2>&1) \
+      || { echo "no se pudo compilar el backend para migrar" >&2; exit 1; }
+  fi
+  JORNADA_DB_URL="jdbc:postgresql://$PGHOST:$PGPORT/$db" \
+  JORNADA_DB_OWNER_USER=jornada_owner \
+  JORNADA_DB_OWNER_PASSWORD="$JORNADA_DB_OWNER_PASSWORD" \
+    java -Djava.util.logging.manager=org.jboss.logmanager.LogManager -cp "$ROOT/backend/target/classes:$(cat "$cp")" local.jornada.tools.MigrateMain 2>&1 \
+    | grep -v "Picked up"
 }
 
 cmd_start() { pg_ctlcluster 16 main start 2>/dev/null || true; pg_lsclusters | tail -n +2; }
@@ -90,15 +96,16 @@ case "${1:-}" in
   provision) cmd_provision ;;
   create)    cmd_create "${2:-jornada_dev}" ;;
   migrate)   cmd_migrate "${2:-jornada_dev}" ;;
-  reset-test) cmd_drop_test "${2:-jornada_test}"; cmd_create "${2:-jornada_test}"; cmd_migrate "${2:-jornada_test}" ;;
+  reset)     cmd_drop_test "${2:-jornada_test}" "${3:-}"; cmd_create "${2:-jornada_test}"; cmd_migrate "${2:-jornada_test}" ;;
+  reset-test) cmd_drop_test "${2:-jornada_test}" "${3:-}"; cmd_create "${2:-jornada_test}"; cmd_migrate "${2:-jornada_test}" ;;
   start)     cmd_start ;;
   stop)      cmd_stop ;;
   *) cat <<USO
 uso: $0 <comando>
   provision            crea/rota los roles jornada_owner y jornada_app
   create [db]          crea la base (solo $ALLOWED_DBS)
-  migrate [db]         aplica las migraciones con el rol propietario
-  reset-test [db]      recrea jornada_test o jornada_demo (pide confirmacion)
+  migrate [db]         aplica las migraciones con Flyway y el rol propietario
+  reset <db> [--yes]   recrea jornada_dev/test/demo (pide confirmacion salvo --yes)
   start | stop         arranca o para el cluster local
 USO
      exit 1 ;;

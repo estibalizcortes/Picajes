@@ -23,6 +23,7 @@ public class LocalDbTestProfile implements QuarkusTestProfile {
                 "quarkus.flyway.username", "jornada_owner",
                 "quarkus.flyway.password", LocalDatabase.ownerPassword(),
                 "quarkus.flyway.migrate-at-start", "false",
-                "quarkus.oidc.enabled", "false");
+                "quarkus.oidc.tenant-enabled", "false",
+                "jornada.session.key", java.util.Base64.getEncoder().encodeToString(new byte[32]));
     }
 }

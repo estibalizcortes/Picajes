@@ -1,7 +1,9 @@
 package local.jornada.common;
 
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.container.ContainerResponseContext;
@@ -12,6 +14,7 @@ import java.util.UUID;
 
 /** Identificador de correlacion por peticion, usado en logs y auditoria. */
 @Provider
+@Priority(Priorities.AUTHENTICATION - 100)
 public class CorrelationIdFilter implements ContainerRequestFilter, ContainerResponseFilter {
 
     public static final String HEADER = "X-Correlation-Id";

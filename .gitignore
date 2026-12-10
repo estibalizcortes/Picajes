@@ -18,3 +18,8 @@
 /tests/load/out/
 /docs/evidencias/raw/
 .DS_Store
+
+# estado local de las pruebas E2E
+/tests/e2e/.otp-state.json
+/tests/e2e/node_modules/
+/tests/e2e/test-results/

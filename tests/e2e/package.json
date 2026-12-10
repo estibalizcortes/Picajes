@@ -1,0 +1,14 @@
+{
+  "name": "jornada-e2e",
+  "private": true,
+  "description": "Pruebas end-to-end de Jornada Local: navegador real, Keycloak real, PostgreSQL real. Playwright se toma del entorno (el Chromium precargado casa con esa version); en otra maquina: npm i -D playwright.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-timeout=240000 ./*.test.js"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  },
+  "peerDependencies": {
+    "playwright": ">=1.49"
+  }
+}

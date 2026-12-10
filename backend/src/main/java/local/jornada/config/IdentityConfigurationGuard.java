@@ -6,7 +6,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -23,14 +22,14 @@ public class IdentityConfigurationGuard {
     @ConfigProperty(name = "quarkus.profile", defaultValue = "dev")
     String profile;
 
-    @ConfigProperty(name = "quarkus.oidc.auth-server-url")
-    Optional<String> authServerUrl;
+    @ConfigProperty(name = "quarkus.oidc.tenant-enabled", defaultValue = "false")
+    boolean oidcEnabled;
 
     void onStart(@Observes StartupEvent event) {
-        boolean oidcConfigurado = authServerUrl.filter(url -> !url.isBlank()).isPresent();
+        boolean oidcConfigurado = oidcEnabled;
         if (PROFILES_QUE_EXIGEN_OIDC.contains(profile) && !oidcConfigurado) {
             throw new IllegalStateException(
-                    "Perfil '" + profile + "' sin quarkus.oidc.auth-server-url. "
+                    "Perfil '" + profile + "' sin OIDC activo (JORNADA_OIDC_ENABLED=true). "
                     + "La fase de identidad esta bloqueada (docs/DECISIONES.md D-003): "
                     + "configura un proveedor OIDC aprobado antes de arrancar este perfil.");
         }

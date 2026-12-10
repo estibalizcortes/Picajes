@@ -84,7 +84,9 @@ cmd_provision() {
   kcadm_auth
 
   if "$KC_HOME/bin/kcadm.sh" get "realms/$REALM" >/dev/null 2>&1; then
-    echo "realm '$REALM' ya existe; se actualiza la configuracion del cliente"
+    # Reaplica los ajustes del realm (politicas, caducidades, OTP) sin tocar usuarios.
+    "$KC_HOME/bin/kcadm.sh" update "realms/$REALM" -f "$ROOT/infra/keycloak/realm-jornada.json" >/dev/null
+    echo "realm '$REALM' ya existe; ajustes reaplicados"
   else
     "$KC_HOME/bin/kcadm.sh" create realms -f "$ROOT/infra/keycloak/realm-jornada.json" >/dev/null
     echo "realm '$REALM' importado"
@@ -94,12 +96,36 @@ cmd_provision() {
   cid=$("$KC_HOME/bin/kcadm.sh" get clients -r "$REALM" -q "clientId=$CLIENT" --fields id --format csv --noquotes | head -1)
   [[ -n "$cid" ]] || { echo "no se encontro el cliente $CLIENT en el realm" >&2; exit 1; }
 
-  # El secreto se regenera y SOLO se guarda en el fichero local ignorado por Git:
-  # nunca viaja en el realm versionado.
-  "$KC_HOME/bin/kcadm.sh" create "clients/$cid/client-secret" -r "$REALM" >/dev/null
+  # El secreto se genera UNA vez y se mantiene: rotarlo en cada ejecucion dejaria
+  # obsoleto el de un backend ya arrancado. Solo vive en el fichero local ignorado
+  # por Git; nunca viaja en el realm versionado.
   local secret
-  secret=$("$KC_HOME/bin/kcadm.sh" get "clients/$cid/client-secret" -r "$REALM" --fields value --format csv --noquotes | head -1)
-  [[ -n "$secret" ]] || { echo "no se pudo leer el secreto del cliente" >&2; exit 1; }
+  secret=$(grep '^JORNADA_OIDC_CLIENT_SECRET=' "$SECRETS/keycloak.env" 2>/dev/null | cut -d= -f2- || true)
+  [[ -n "$secret" ]] || secret=$(gen_secret)
+  "$KC_HOME/bin/kcadm.sh" update "clients/$cid" -r "$REALM" -s "secret=$secret" >/dev/null
+
+  # AMR: el token debe PROBAR que se uso el segundo factor en esta sesion.
+  # 1) mapper amr en el cliente; 2) el autenticador OTP del flujo declara "otp".
+  if ! "$KC_HOME/bin/kcadm.sh" get "clients/$cid/protocol-mappers/models" -r "$REALM" 2>/dev/null | grep -q 'oidc-amr-mapper'; then
+    "$KC_HOME/bin/kcadm.sh" create "clients/$cid/protocol-mappers/models" -r "$REALM" \
+      -s name=amr -s protocol=openid-connect -s protocolMapper=oidc-amr-mapper \
+      -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=true' >/dev/null
+  fi
+  local execs ex_id
+  execs=$("$KC_HOME/bin/kcadm.sh" get authentication/flows/browser/executions -r "$REALM" 2>/dev/null)
+  for spec in "auth-otp-form:otp" "auth-username-password-form:pwd"; do
+    local provider="${spec%%:*}" amr="${spec##*:}"
+    ex_id=$(printf '%s' "$execs" | python3 -c "
+import json,sys
+for e in json.load(sys.stdin):
+    if e.get('providerId')=='$provider' and not e.get('authenticationConfig'):
+        print(e['id']); break")
+    if [[ -n "$ex_id" ]]; then
+      "$KC_HOME/bin/kcadm.sh" create "authentication/executions/$ex_id/config" -r "$REALM" \
+        -s "alias=amr-$amr" -s "config.\"default.reference.value\"=$amr" \
+        -s 'config."default.reference.maxAge"=36000' >/dev/null
+    fi
+  done
 
   grep -v '^JORNADA_OIDC_' "$SECRETS/keycloak.env" > "$SECRETS/keycloak.env.tmp"
   cat >> "$SECRETS/keycloak.env.tmp" <<EOF

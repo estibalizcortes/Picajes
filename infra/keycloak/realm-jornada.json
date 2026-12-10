@@ -12,9 +12,10 @@
   "editUsernameAllowed": false,
   "rememberMe": false,
   "internationalizationEnabled": true,
-  "supportedLocales": ["es"],
+  "supportedLocales": [
+    "es"
+  ],
   "defaultLocale": "es",
-
   "bruteForceProtected": true,
   "permanentLockout": false,
   "failureFactor": 5,
@@ -23,22 +24,18 @@
   "quickLoginCheckMilliSeconds": 1000,
   "minimumQuickLoginWaitSeconds": 60,
   "maxDeltaTimeSeconds": 900,
-
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 43200,
   "accessTokenLifespan": 300,
   "accessCodeLifespan": 60,
   "actionTokenGeneratedByAdminLifespan": 43200,
   "actionTokenGeneratedByUserLifespan": 300,
-
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyDigits": 6,
   "otpPolicyPeriod": 30,
   "otpPolicyLookAheadWindow": 1,
-
-  "passwordPolicy": "length(12) and notUsername(undefined) and notEmail(undefined) and passwordHistory(3) and forceExpiredPasswordChange(0)",
-
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(3)",
   "clients": [
     {
       "clientId": "jornada-bff",
@@ -59,18 +56,27 @@
         "http://127.0.0.1:4200/*",
         "http://localhost:4200/*"
       ],
-      "webOrigins": ["+"],
+      "webOrigins": [
+        "+"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://127.0.0.1:8080/*##http://localhost:8080/*##http://localhost:4200/*",
         "backchannel.logout.session.required": "true",
         "client.use.lightweight.access.token.enabled": "true"
       },
-      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic"],
-      "optionalClientScopes": ["email"]
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic"
+      ],
+      "optionalClientScopes": [
+        "email"
+      ]
     }
   ],
-
   "requiredActions": [
     {
       "alias": "CONFIGURE_TOTP",
@@ -89,11 +95,12 @@
       "priority": 30
     }
   ],
-
   "groups": [
-    { "name": "mfa-obligatorio", "path": "/mfa-obligatorio" }
+    {
+      "name": "mfa-obligatorio",
+      "path": "/mfa-obligatorio"
+    }
   ],
-
   "smtpServer": {
     "host": "127.0.0.1",
     "port": "1025",
